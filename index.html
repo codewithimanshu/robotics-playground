@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robotics Playground · Dock 07</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:3vw;background:#102627;color:#f6f1df;font:16px system-ui}header,.line,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header,small,footer,output{font:13px monospace;letter-spacing:.05em}a{color:#afeac3}h1{font-size:clamp(32px,5vw,70px);margin:24px 0;letter-spacing:-.06em}main{display:grid;grid-template-columns:1.9fr 1fr;gap:24px}section,aside{border-radius:24px;padding:22px}section{color:#102627;background:#e7e4cf;align-self:start}canvas{display:block;width:100%;aspect-ratio:1.27}aside{background:#183939}h2{margin:0 0 8px;letter-spacing:-.04em}p{line-height:1.5;margin:8px 0 18px}button{border:0;border-radius:11px;background:#2b5050;color:white;font:bold 16px system-ui;padding:13px;cursor:pointer;touch-action:manipulation}button:hover{filter:brightness(1.2)}button:focus-visible{outline:3px solid #ff9f57}.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:span 2;background:#ff9856;color:#14282a}.readings{display:flex;gap:10px;margin:18px 0}.readings div{flex:1;padding:12px 4px;background:#102627;text-align:center;border-radius:10px}b{display:block;font-size:30px;color:#a6efbe}#note{display:block;min-height:48px;color:#ffb888;margin:12px 0;line-height:1.5}footer{margin:24px 0}section button{font-size:14px;padding:10px}#route{overflow-wrap:anywhere;font:13px monospace;color:#c2ddd4} @media(max-width:820px){main{grid-template-columns:1fr;gap:12px}section,aside{padding:14px}h1{margin:12px 0}canvas{max-height:42vh;object-fit:contain}.readings{margin:10px 0}p{font-size:14px;margin:6px 0}.readings div{padding:5px}#note{min-height:20px}header,small,footer,output{font-size:11px}}
+</style>
+<header>HK / ROBOTICS LAB <a href="https://github.com/codewithimanshu/robotics-playground">View source ↗</a></header>
+<h1>Robotics Playground</h1>
+<main>
+<section><div class="line"><strong>Dock 07</strong><button id="spin">Rotate view ↻</button></div>
+<canvas width="1050" height="820" aria-label="A four-wheel rover with three range sensors, stone barriers and a mint docking pad at x5 y0"></canvas>
+<div class="line"><output id="pose"></output><output id="moves"></output></div></section>
+<aside><h2>Park the rover.</h2><p>Reach the mint pad at (5, 0). The beams count clear tiles until the next wall.</p>
+<small>CLEAR TILES / ROVER VIEW</small>
+<div class="readings"><div>Left<b></b></div><div>Front<b></b></div><div>Right<b></b></div></div>
+<div class="controls">
+<button class="wide" data-cmd="F">↑ Forward</button><button data-cmd="L">↶ Left</button><button data-cmd="R">Right ↷</button>
+<button data-cmd="B">↓ Reverse</button><button id="reset">Reset</button></div>
+<output id="note" role="status"></output>
+<small>COMMAND LOG</small><p id="route"></p>
+<p>Use arrow keys or tap. Turns pivot 90°. North decreases Y. Rotating the camera keeps the rover’s heading.</p></aside></main>
+<footer>Built by Himanshu Kumar <a href="https://codewithimanshu.github.io/codewithimanshu/">Back to the Build Room ↗</a></footer>
+<script>
+const $=id=>document.getElementById(id),ctx=document.querySelector('canvas').getContext('2d')
+const map=['..#....','..#.#..','....#..','.##..#.','...#.#.','#..#...','.....#.']
+const dirs=[[0,-1],[1,0],[0,1],[-1,0]]
+let x,y,h,view=0,log,done
+function clear(x,y){return map[y]?.[x]==='.'}
+function range(d){
+ const [dx,dy]=dirs[d]
+ let n=0
+ while(clear(x+(n+1)*dx,y+(n+1)*dy))n++
+ return n
+}
+// Orthographic camera. Rotate the horizontal plane about the tile grid centre.
+function world(a,b,z=0){
+ a-=3;b-=3
+ for(let i=0;i<view;i++)[a,b]=[-b,a]
+ return [525+68*(a-b),425+44*(a+b)-79*z,a+b]
+}
+function face(points,color){
+ ctx.beginPath()
+ points.forEach(([u,v],i)=>i?ctx.lineTo(u,v):ctx.moveTo(u,v))
+ ctx.closePath();ctx.fillStyle=color;ctx.fill()
+}
+function box(a,b,z,w,l,t,colors){
+ const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>world(a+i*w/2,b+j*l/2,z))
+ const top=corners.map(([u,v])=>[u,v-79*t])
+ corners.forEach((p,i)=>{let j=(i+1)%4,q=corners[j];if(p[2]+q[2]>2*world(a,b)[2])face([p,q,top[j],top[i]],colors[p[0]>q[0]?1:2])})
+ face(top,colors[0])
+}
+const dark=['#344749','#182d30','#0a1c20'],orange=['#ff8335','#e66322','#a74319']
+function draw(){
+ ctx.clearRect(0,0,1050,820)
+ const cells=map.flatMap((row,j)=>[...row].map((_,i)=>[i,j])).sort(([i,j],[u,v])=>world(i,j)[2]-world(u,v)[2])
+ for(const [i,j] of cells){
+ box(i,j,-.2,.98,.98,.2,['#f8f5e5','#c0baa2','#a8a28d'])
+ if(i===5&&j===0){box(i,j,0,.94,.94,.01,['#24af82']);box(i,j,.01,.61,.61,.01,['#baf7c9']);box(i,j,.02,.38,.38,.01,['#24af82'])}
+ }
+ const [dx,dy]=dirs[h]
+ const counts=[(h+3)%4,h,(h+1)%4].map((d,i)=>{
+ let n=range(d),[u,v]=dirs[d]
+ let p=world(x,y,.05),q=world(x+u*(n+.44),y+v*(n+.44),.05)
+ ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.lineWidth=i===1?10:6;ctx.strokeStyle=i===1?'#f75c18':'#059990';ctx.stroke()
+ return n
+ })
+ document.querySelectorAll('b').forEach((el,i)=>el.textContent=counts[i])
+ for(const [i,j] of cells){
+ if(!clear(i,j)){box(i,j,0,.96,.96,.65,['#768b87','#436260','#32504e']);box(i,j,.65,.75,.75,.025,['#829992'])}
+ if(i===x&&j===y){
+ const wheels=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+u*(dx?.24:.36),y+v*(dy?.24:.36)]).sort((a,b)=>world(...a)[2]-world(...b)[2])
+ wheels.forEach(([a,b])=>box(a,b,0,dx?.28:.18,dy?.28:.18,.27,dark))
+ box(x,y,.22,dx?.81:.65,dy?.81:.65,.32,orange)
+ box(x,y,.54,.39,.39,.17,dark)
+ box(x+.29*dx,y+.29*dy,.54,dx?.16:.46,dy?.16:.46,.07,['#fff5c4','#fff','#fff'])
+ }
+ }
+ $('pose').textContent='('+x+', '+y+') · '+['North','East','South','West'][h]
+ $('moves').textContent=log.length+' commands'
+ $('route').textContent=log.slice(-22).join(' ')||'Waiting for input'
+}
+function reset(){x=1;y=5;h=0;log=[];done=false;view=0;$('note').textContent='Orange shows the way forward.';draw()}
+function step(cmd){
+ if(done)return
+ let [u,v]=dirs[h],k=cmd==='F'?1:-1
+ if(cmd==='L'||cmd==='R')h=(h+(cmd==='L'?3:1))%4
+ else if(clear(x+u*k,y+v*k)){x+=u*k;y+=v*k}
+ else{$('note').textContent='Blocked. Turn or change direction.';return}
+ log.push(cmd);done=x===5&&y===0
+ $('note').textContent=done?'Docked! Reset to try a shorter route.':range(h)===0?'Obstacle ahead. Turn or reverse.':'Clear ahead.'
+ draw()
+}
+document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>step(b.dataset.cmd))
+$('reset').onclick=reset;$('spin').onclick=()=>{view=(view+1)%4;draw()}
+document.addEventListener('keydown',e=>{const c={ArrowUp:'F',ArrowLeft:'L',ArrowRight:'R',ArrowDown:'B'}[e.key];if(c){e.preventDefault();step(c)}})
+reset()
+</script>
+</html>
